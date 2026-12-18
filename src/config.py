@@ -1,20 +1,34 @@
+import os
 from dataclasses import dataclass, field
-from typing import List
+from typing import List, Optional
 
 
 @dataclass
 class ExperimentConfig:
     # Model
-    base_model: str = "roberta-base"
+    # Override with the RAP_BASE_MODEL environment variable, e.g.
+    # RAP_BASE_MODEL=google/gemma-3-270m for the Gemma replication.
+    base_model: str = field(
+        default_factory=lambda: os.environ.get("RAP_BASE_MODEL", "roberta-base")
+    )
     # Set to "meta-llama/Llama-3.2-3B" for the large-model variant
 
     # LoRA
     lora_r: int = 8
     lora_alpha: int = 16
     lora_dropout: float = 0.1
-    lora_target_modules: List[str] = field(
-        default_factory=lambda: ["query", "value"]
-    )
+    # None = choose from the model family in __post_init__:
+    # encoders (RoBERTa) name the attention layers "query"/"value",
+    # decoders (Gemma, Llama) name them "q_proj"/"v_proj".
+    lora_target_modules: Optional[List[str]] = None
+
+    # How one vector per text is taken from the last hidden layer.
+    # "cls"  = first token (RoBERTa's <s>, which attends to the whole text).
+    # "last" = last non-padding token. Decoder models need this: their first
+    #          token cannot see the rest of the text, so its state would be
+    #          the same for every input.
+    # None = choose from the model family in __post_init__.
+    pooling: Optional[str] = None
 
     # Training
     max_train_examples: int = 400
@@ -44,9 +58,30 @@ class ExperimentConfig:
     zone2_burden_max: float = 0.40       # Art. 14: < 40% uncertain predictions
 
     # Output
-    results_dir: str = "results"
+    # Override with RAP_RESULTS_DIR so a replication never overwrites
+    # the original RoBERTa results in results/.
+    results_dir: str = field(
+        default_factory=lambda: os.environ.get("RAP_RESULTS_DIR", "results")
+    )
     save_adapters: bool = True
-    adapters_dir: str = "results/adapters"
+    adapters_dir: str = ""  # empty = <results_dir>/adapters
+
+    def __post_init__(self):
+        decoder = is_decoder_model(self.base_model)
+        if self.lora_target_modules is None:
+            self.lora_target_modules = (
+                ["q_proj", "v_proj"] if decoder else ["query", "value"]
+            )
+        if self.pooling is None:
+            self.pooling = "last" if decoder else "cls"
+        if not self.adapters_dir:
+            self.adapters_dir = os.path.join(self.results_dir, "adapters")
+
+
+def is_decoder_model(model_name: str) -> bool:
+    """True for decoder-only model families used in this project."""
+    name = model_name.lower()
+    return any(family in name for family in ("gemma", "llama"))
 
 
 # 7 cartridges: 5 legal (LegalBench) + 1 financial + 1 EU-regulatory

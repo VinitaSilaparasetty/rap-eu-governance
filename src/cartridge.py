@@ -17,6 +17,7 @@ from torch.utils.data import DataLoader
 from transformers import (
     AutoTokenizer,
     AutoModel,
+    AutoModelForCausalLM,
     get_linear_schedule_with_warmup,
 )
 from peft import (
@@ -28,7 +29,7 @@ from peft import (
 from datasets import Dataset
 from tqdm import tqdm
 
-from .config import ExperimentConfig
+from .config import ExperimentConfig, is_decoder_model
 
 log = logging.getLogger(__name__)
 
@@ -40,9 +41,16 @@ log = logging.getLogger(__name__)
 class CartridgeClassifier(nn.Module):
     """Base encoder (LoRA-adapted) + task-specific linear head."""
 
-    def __init__(self, base_model: AutoModel, hidden_size: int, num_labels: int = 2):
+    def __init__(
+        self,
+        base_model: AutoModel,
+        hidden_size: int,
+        num_labels: int = 2,
+        pooling: str = "cls",
+    ):
         super().__init__()
         self.encoder = base_model
+        self.pooling = pooling
         self.dropout = nn.Dropout(0.1)
         self.classifier = nn.Linear(hidden_size, num_labels)
 
@@ -57,8 +65,15 @@ class CartridgeClassifier(nn.Module):
             attention_mask=attention_mask,
             output_hidden_states=True,
         )
-        # CLS token representation
-        cls_hidden = outputs.last_hidden_state[:, 0, :]
+        last_hidden = outputs.last_hidden_state
+        if self.pooling == "last":
+            # Last non-padding token (padding is on the right, see load_tokenizer)
+            last_index = attention_mask.sum(dim=1) - 1
+            rows = torch.arange(last_hidden.size(0), device=last_hidden.device)
+            cls_hidden = last_hidden[rows, last_index, :]
+        else:
+            # CLS token representation
+            cls_hidden = last_hidden[:, 0, :]
         logits = self.classifier(self.dropout(cls_hidden))
 
         result = {"logits": logits, "hidden": cls_hidden}
@@ -66,6 +81,33 @@ class CartridgeClassifier(nn.Module):
             loss = nn.CrossEntropyLoss()(logits, labels)
             result["loss"] = loss
         return result
+
+
+# ---------------------------------------------------------------------------
+# Model and tokeniser loading
+# ---------------------------------------------------------------------------
+
+def load_tokenizer(cfg: ExperimentConfig):
+    tokenizer = AutoTokenizer.from_pretrained(cfg.base_model)
+    # "last" pooling assumes padding on the right
+    tokenizer.padding_side = "right"
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    return tokenizer
+
+
+def load_base_model(cfg: ExperimentConfig):
+    if is_decoder_model(cfg.base_model):
+        # Gemma checkpoints are saved as a causal LM ("model.layers..."). Loading
+        # them with AutoModel silently re-initialises every weight at random, so
+        # load the causal LM and keep its inner transformer (drops the LM head).
+        # Float32 and eager attention: the settings Hugging Face recommends
+        # for training Gemma; float16 can overflow on Gemma.
+        causal_lm = AutoModelForCausalLM.from_pretrained(
+            cfg.base_model, dtype=torch.float32, attn_implementation="eager"
+        )
+        return causal_lm.model
+    return AutoModel.from_pretrained(cfg.base_model)
 
 
 # ---------------------------------------------------------------------------
@@ -104,9 +146,9 @@ def train_cartridge(
 ) -> Tuple[CartridgeClassifier, AutoTokenizer]:
     """Fine-tune a LoRA cartridge on one task dataset."""
 
-    tokenizer = AutoTokenizer.from_pretrained(cfg.base_model)
+    tokenizer = load_tokenizer(cfg)
 
-    base_encoder = AutoModel.from_pretrained(cfg.base_model)
+    base_encoder = load_base_model(cfg)
 
     lora_cfg = LoraConfig(
         task_type=TaskType.FEATURE_EXTRACTION,
@@ -119,7 +161,7 @@ def train_cartridge(
     lora_encoder = get_peft_model(base_encoder, lora_cfg)
 
     model = CartridgeClassifier(
-        lora_encoder, base_encoder.config.hidden_size
+        lora_encoder, base_encoder.config.hidden_size, pooling=cfg.pooling
     ).to(device)
 
     loader = _make_loader(train_dataset, tokenizer, cfg, shuffle=True)
@@ -165,9 +207,11 @@ def load_cartridge(
 ) -> CartridgeClassifier:
     """Reload a previously saved cartridge."""
     adapter_dir = os.path.join(cfg.adapters_dir, f"cartridge_{cartridge_id}")
-    base_encoder = AutoModel.from_pretrained(cfg.base_model)
+    base_encoder = load_base_model(cfg)
     lora_encoder = PeftModel.from_pretrained(base_encoder, adapter_dir)
-    model = CartridgeClassifier(lora_encoder, base_encoder.config.hidden_size).to(device)
+    model = CartridgeClassifier(
+        lora_encoder, base_encoder.config.hidden_size, pooling=cfg.pooling
+    ).to(device)
     head_path = os.path.join(adapter_dir, "head.pt")
     model.classifier.load_state_dict(torch.load(head_path, map_location=device))
     return model

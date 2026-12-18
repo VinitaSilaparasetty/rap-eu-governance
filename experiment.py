@@ -48,6 +48,7 @@ from src.cartridge import (
     fuse_cartridges,
     fuse_cartridges_ties,
     run_inference,
+    load_tokenizer,
 )
 from src.metrics import build_condition_metrics, run_statistical_tests, compute_performance
 from src.eu_compliance import (
@@ -176,6 +177,8 @@ def main():
 
     device = torch.device(args.device) if args.device else pick_device()
     log.info("Device: %s", device)
+    log.info("Base model: %s  LoRA targets: %s  pooling: %s  results: %s",
+             cfg.base_model, cfg.lora_target_modules, cfg.pooling, cfg.results_dir)
 
     # ------------------------------------------------------------------
     # 1. Load datasets
@@ -215,8 +218,7 @@ def main():
     # ------------------------------------------------------------------
     # 3. Tokeniser and primary task data
     # ------------------------------------------------------------------
-    from transformers import AutoTokenizer
-    tokenizer = AutoTokenizer.from_pretrained(cfg.base_model)
+    tokenizer = load_tokenizer(cfg)
     primary_data = all_cartridge_data[0]
 
     # ------------------------------------------------------------------
