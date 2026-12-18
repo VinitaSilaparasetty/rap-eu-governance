@@ -2,7 +2,7 @@
 Cartridge training and fusion via Task Arithmetic (Ilharco et al., 2022).
 
 Each LoRA adapter is a 'cartridge'.  Fusion averages the adapter weight
-deltas — equivalent to model merging in the low-rank subspace.
+deltas - equivalent to model merging in the low-rank subspace.
 """
 
 import os
@@ -34,9 +34,7 @@ from .config import ExperimentConfig, is_decoder_model
 log = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
 # Classification head + base encoder
-# ---------------------------------------------------------------------------
 
 class CartridgeClassifier(nn.Module):
     """Base encoder (LoRA-adapted) + task-specific linear head."""
@@ -60,12 +58,12 @@ class CartridgeClassifier(nn.Module):
         attention_mask: torch.Tensor,
         labels: Optional[torch.Tensor] = None,
     ) -> Dict:
-        outputs = self.encoder(
+        encoded = self.encoder(
             input_ids=input_ids,
             attention_mask=attention_mask,
             output_hidden_states=True,
         )
-        last_hidden = outputs.last_hidden_state
+        last_hidden = encoded.last_hidden_state
         if self.pooling == "last":
             # Last non-padding token (padding is on the right, see load_tokenizer)
             last_index = attention_mask.sum(dim=1) - 1
@@ -76,16 +74,14 @@ class CartridgeClassifier(nn.Module):
             cls_hidden = last_hidden[:, 0, :]
         logits = self.classifier(self.dropout(cls_hidden))
 
-        result = {"logits": logits, "hidden": cls_hidden}
+        forward_out = {"logits": logits, "hidden": cls_hidden}
         if labels is not None:
             loss = nn.CrossEntropyLoss()(logits, labels)
-            result["loss"] = loss
-        return result
+            forward_out["loss"] = loss
+        return forward_out
 
 
-# ---------------------------------------------------------------------------
 # Model and tokeniser loading
-# ---------------------------------------------------------------------------
 
 def load_tokenizer(cfg: ExperimentConfig):
     tokenizer = AutoTokenizer.from_pretrained(cfg.base_model)
@@ -110,9 +106,7 @@ def load_base_model(cfg: ExperimentConfig):
     return AutoModel.from_pretrained(cfg.base_model)
 
 
-# ---------------------------------------------------------------------------
 # Tokenisation helper
-# ---------------------------------------------------------------------------
 
 def _tokenise(texts: List[str], tokenizer, max_length: int):
     return tokenizer(
@@ -134,9 +128,7 @@ def _make_loader(dataset: Dataset, tokenizer, cfg: ExperimentConfig, shuffle: bo
     return DataLoader(torch_dataset, batch_size=cfg.batch_size, shuffle=shuffle)
 
 
-# ---------------------------------------------------------------------------
 # Train a single cartridge
-# ---------------------------------------------------------------------------
 
 def train_cartridge(
     cartridge_id: int,
@@ -217,9 +209,7 @@ def load_cartridge(
     return model
 
 
-# ---------------------------------------------------------------------------
-# Cartridge fusion — shared utilities
-# ---------------------------------------------------------------------------
+# Cartridge fusion - shared utilities
 
 def _extract_lora_deltas(model: CartridgeClassifier) -> Dict[str, torch.Tensor]:
     """Return a copy of LoRA adapter weight tensors (the task vector)."""
@@ -245,9 +235,7 @@ def _apply_deltas(
     return fused_model
 
 
-# ---------------------------------------------------------------------------
-# Fusion Method 1 — Task Arithmetic (Ilharco et al., 2022)
-# ---------------------------------------------------------------------------
+# Fusion Method 1 - Task Arithmetic (Ilharco et al., 2022)
 
 def fuse_cartridges(
     cartridge_models: List[CartridgeClassifier],
@@ -274,9 +262,7 @@ def fuse_cartridges(
     return _apply_deltas(primary_model, fused_deltas, device)
 
 
-# ---------------------------------------------------------------------------
-# Fusion Method 2 — TIES-Merging (Yadav et al., 2023)
-# ---------------------------------------------------------------------------
+# Fusion Method 2 - TIES-Merging (Yadav et al., 2023)
 
 def fuse_cartridges_ties(
     cartridge_models: List[CartridgeClassifier],
@@ -289,11 +275,11 @@ def fuse_cartridges_ties(
     TIES-Merging in the LoRA subspace (Yadav et al., NeurIPS 2023).
 
     Three steps applied per LoRA parameter tensor:
-      1. Trim  — zero out the bottom (1 - trim_ratio) of parameters by magnitude
+      1. Trim - zero out the bottom (1 - trim_ratio) of parameters by magnitude
                  within each cartridge's task vector.
-      2. Elect — determine the dominant sign per parameter position via
+      2. Elect - determine the dominant sign per parameter position via
                  majority vote across trimmed task vectors.
-      3. Merge — average only the parameters that agree with the dominant sign,
+      3. Merge - average only the parameters that agree with the dominant sign,
                  ignoring trimmed-out (zero) entries.
 
     Motivation: equal-weight averaging causes sign conflicts between adapters
@@ -311,7 +297,7 @@ def fuse_cartridges_ties(
         # Stack: shape [n, *param_shape]
         task_vecs = torch.stack([d[key].float() for d in all_deltas], dim=0)
 
-        # Step 1: Trim — keep top trim_ratio of parameters by magnitude, per model
+        # Trim - keep top trim_ratio of parameters by magnitude, per model
         flat = task_vecs.view(n, -1)            # [n, d]
         abs_flat = flat.abs()
         k = max(1, int(abs_flat.shape[1] * trim_ratio))
@@ -320,11 +306,11 @@ def fuse_cartridges_ties(
         thresh = kth_vals.view(n, *([1] * (task_vecs.dim() - 1)))
         trimmed = task_vecs * (task_vecs.abs() >= thresh).float()
 
-        # Step 2: Elect — majority-vote dominant sign per parameter position
+        # Elect - majority-vote dominant sign per parameter position
         sign_vote = trimmed.sign().sum(dim=0)   # [...], + means majority positive
         dominant = sign_vote.sign()             # -1, 0, or +1
 
-        # Step 3: Merge — average only parameters agreeing with the dominant sign
+        # Merge - average only parameters agreeing with the dominant sign
         # A parameter agrees if its sign matches dominant, OR dominant is 0 (tie)
         dom_exp = dominant.unsqueeze(0)         # [1, *param_shape]
         agree = ((trimmed.sign() == dom_exp) | (dom_exp == 0)) & (trimmed != 0)
@@ -335,9 +321,7 @@ def fuse_cartridges_ties(
     return _apply_deltas(primary_model, fused_deltas, device)
 
 
-# ---------------------------------------------------------------------------
-# Inference — returns logits AND hidden states
-# ---------------------------------------------------------------------------
+# Inference - returns logits AND hidden states
 
 @torch.no_grad()
 def run_inference(
@@ -349,9 +333,9 @@ def run_inference(
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Returns:
-        logits      — (N, num_labels) float32
-        hidden      — (N, hidden_size) float32  [CLS vectors]
-        true_labels — (N,) int
+        logits - (N, num_labels) float32
+        hidden - (N, hidden_size) float32  [CLS vectors]
+        true_labels - (N,) int
     """
     model.eval()
     loader = _make_loader(dataset, tokenizer, cfg, shuffle=False)
