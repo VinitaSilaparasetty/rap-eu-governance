@@ -39,15 +39,15 @@ class ExperimentConfig:
     max_length: int = 128
     seed: int = 42
 
-    # Drift measurement — layer index from which to extract CLS hidden states
+    # Drift measurement - layer index from which to extract CLS hidden states
     hidden_layer_index: int = -1  # last layer
 
-    # Oversight burden — predictions below this confidence are "uncertain".
+    # Oversight burden - predictions below this confidence are "uncertain".
     # Calibrated to roberta-base output distribution (mean max-softmax ≈ 0.63
     # for a well-trained binary classifier; threshold set at mean − 0.03).
     confidence_threshold: float = 0.60
 
-    # EU AI Act compliance thresholds — calibrated for LoRA rank r=8.
+    # EU AI Act compliance thresholds - calibrated for LoRA rank r=8.
     # With small-rank adapters, manifold drift stays in [0, 0.13]; thresholds
     # scaled accordingly.  Larger-rank adapters (r≥16) should use 0.15 / 0.30.
     zone1_delta_max: float = 0.05        # Art. 9: acceptable drift
@@ -64,7 +64,8 @@ class ExperimentConfig:
         default_factory=lambda: os.environ.get("RAP_RESULTS_DIR", "results")
     )
     save_adapters: bool = True
-    adapters_dir: str = ""  # empty = <results_dir>/adapters
+    # RAP_ADAPTERS_DIR: reuse adapters trained in another results folder (second threshold run).
+    adapters_dir: str = field(default_factory=lambda: os.environ.get("RAP_ADAPTERS_DIR", ""))
 
     def __post_init__(self):
         decoder = is_decoder_model(self.base_model)
@@ -95,7 +96,7 @@ CARTRIDGE_REGISTRY = [
         "eu_act_annex": "III-5b",
         "description": "Binary: does a company's 10-K indicate lobbying activity?",
         "label_col": "answer",
-        # Actual dataset has 'bill_summary' and 'company_description' — combined in data_loader
+        # Actual dataset has 'bill_summary' and 'company_description' - combined in data_loader
         "text_col": "bill_summary+company_description",
         "positive_label": "Yes",
         # train split has only 10 rows; use test as primary data source
@@ -178,7 +179,7 @@ CARTRIDGE_REGISTRY = [
         "description": "EU legislative docs (EUROVOC): binarised on whether label 28 is assigned",
         "label_col": "labels",
         "text_col": "text",
-        # multilabel — positive if EUROVOC concept 28 in label list
+        # multilabel - positive if EUROVOC concept 28 in label list
         "positive_label": "__EURLEX_MULTILABEL__",
         "use_test_as_source": False,
         # Truncate text to first 512 chars (EU legal docs are very long)
