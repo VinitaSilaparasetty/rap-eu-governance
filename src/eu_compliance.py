@@ -179,7 +179,7 @@ def find_empirical_thresholds(conditions: List[Dict], cfg=None) -> Dict:
     acc_drop_at_5pct = first_above(acc_drop_vals, z1_drop)
     acc_drop_at_15pct = first_above(acc_drop_vals, z2_drop)
 
-    # E_sys peak
+    # The n with the highest E_sys gives the best accuracy for the oversight it costs.
     esys_vals = [(c["n_cartridges"], c["e_sys"]) for c in conditions]
     if esys_vals:
         peak_n, peak_esys = max(esys_vals, key=lambda x: x[1])

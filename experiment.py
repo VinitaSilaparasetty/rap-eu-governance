@@ -207,7 +207,6 @@ def main():
     log.info("Base model: %s  LoRA targets: %s  pooling: %s  results: %s",
              cfg.base_model, cfg.lora_target_modules, cfg.pooling, cfg.results_dir)
 
-    # Load datasets
     log.info("Loading datasets")
     all_cartridge_data = load_all_cartridges(cfg)
     if not all_cartridge_data:
@@ -242,7 +241,7 @@ def main():
     tokenizer = load_tokenizer(cfg)
     primary_data = all_cartridge_data[0]
 
-    # Baseline inference (Condition 1 - single cartridge)
+    # Condition 1 is one cartridge on its own. Every drift value is measured against it.
     log.info("Running baseline inference (Condition 1)")
     baseline_logits, baseline_hidden, baseline_labels = run_inference(
         trained_models[0], primary_data["eval"], tokenizer, cfg, device
@@ -253,7 +252,7 @@ def main():
              baseline_accuracy, baseline_perf["f1_macro"])
     apply_confidence_threshold(args.confidence_threshold, baseline_logits, cfg)
 
-    # Task Arithmetic conditions (n=1..N)
+    # Task Arithmetic adds one cartridge at a time, so drift can be tracked as n grows.
     log.info("Running Task Arithmetic fusion conditions")
     conditions_ta = run_fusion_conditions(
         trained_models, all_cartridge_data, primary_data,
@@ -261,9 +260,8 @@ def main():
         cfg, device, fusion_method="ta",
     )
 
-    # Pilot/validation split on Task Arithmetic results
-    #    Pilot:      conditions n=1-4
-    #    Validation: conditions n=5-7
+    # Thresholds come from n=1-4 only. n=5-7 then test them, so the thresholds
+    # are never judged on the data they were derived from.
     PILOT_N = 4
     pilot_conditions = [c for c in conditions_ta if c["n_cartridges"] <= PILOT_N]
     validation_conditions = [c for c in conditions_ta if c["n_cartridges"] > PILOT_N]
@@ -283,7 +281,8 @@ def main():
             setattr(pilot_cfg, k, v)
     pilot_cfg.confidence_threshold = cfg.confidence_threshold
 
-    # TIES-Merging conditions (n=1..N)
+    # TIES-Merging is a second fusion method. If drift predicts problems here too,
+    # the result is not tied to Task Arithmetic.
     log.info("Running TIES-Merging fusion conditions")
     conditions_ties = run_fusion_conditions(
         trained_models, all_cartridge_data, primary_data,
@@ -291,7 +290,6 @@ def main():
         cfg, device, fusion_method="ties",
     )
 
-    # Statistical analysis
     log.info("Statistical analysis")
     stats_ta   = run_statistical_tests(conditions_ta)
     stats_ties = run_statistical_tests(conditions_ties)
@@ -302,9 +300,8 @@ def main():
              stats_ties["pearson_delta_accdrop"]["r"],
              stats_ties["pearson_delta_accdrop"]["p"])
 
-    # EU AI Act compliance classification
-    #    - TA classified with pilot-derived thresholds
-    #    - TIES classified with the same thresholds (independent validation)
+    # TIES is classified with the thresholds derived from Task Arithmetic.
+    # That makes it an independent check, not a second fit.
     log.info("EU AI Act compliance classification")
     zones_ta   = classify_all_zones(conditions_ta,   pilot_cfg)
     zones_ties = classify_all_zones(conditions_ties, pilot_cfg)
@@ -316,7 +313,6 @@ def main():
     log.info("TIES-Merging compliance table:")
     log.info("\n" + generate_compliance_table(zones_ties))
 
-    # Save results
     save_json(conditions_ta,   f"{cfg.results_dir}/conditions_ta.json")
     save_json(conditions_ties, f"{cfg.results_dir}/conditions_ties.json")
     save_json(stats_ta,        f"{cfg.results_dir}/statistics_ta.json")
@@ -332,7 +328,6 @@ def main():
         f"{cfg.results_dir}/compliance_ties.json",
     )
 
-    # Figures
     log.info("Generating figures")
     generate_all_figures(
         conditions_ta, zones_ta, stats_ta, cfg,
