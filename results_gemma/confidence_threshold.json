@@ -1,0 +1,5 @@
+{
+  "threshold": 0.7889989328384399,
+  "rule": "baseline mean top confidence minus 0.03",
+  "baseline_mean_top_confidence": 0.8189989328384399
+}

@@ -1,0 +1,70 @@
+{
+  "pearson_delta_accdrop": {
+    "r": 0.9902,
+    "p": 1.8e-05
+  },
+  "pearson_delta_burden": {
+    "r": 0.6732,
+    "p": 0.097374
+  },
+  "ols_delta_accdrop": {
+    "slope": 1.1361,
+    "intercept": -0.0035,
+    "r_squared": 0.9805,
+    "p": 1.8e-05
+  },
+  "spearman_delta_esys": {
+    "rho": -0.7672,
+    "p": 0.044107
+  },
+  "bonferroni_pairwise": [
+    {
+      "condition": 2,
+      "delta_accuracy": 0.1225,
+      "z_stat": 2.1884,
+      "p_raw": 0.02864,
+      "p_bonferroni": 0.171842,
+      "significant": "False"
+    },
+    {
+      "condition": 3,
+      "delta_accuracy": 0.1735,
+      "z_stat": 3.0632,
+      "p_raw": 0.00219,
+      "p_bonferroni": 0.013137,
+      "significant": "True"
+    },
+    {
+      "condition": 4,
+      "delta_accuracy": 0.1837,
+      "z_stat": 3.2369,
+      "p_raw": 0.001209,
+      "p_bonferroni": 0.007251,
+      "significant": "True"
+    },
+    {
+      "condition": 5,
+      "delta_accuracy": 0.1837,
+      "z_stat": 3.2369,
+      "p_raw": 0.001209,
+      "p_bonferroni": 0.007251,
+      "significant": "True"
+    },
+    {
+      "condition": 6,
+      "delta_accuracy": 0.1837,
+      "z_stat": 3.2369,
+      "p_raw": 0.001209,
+      "p_bonferroni": 0.007251,
+      "significant": "True"
+    },
+    {
+      "condition": 7,
+      "delta_accuracy": 0.1735,
+      "z_stat": 3.0632,
+      "p_raw": 0.00219,
+      "p_bonferroni": 0.013137,
+      "significant": "True"
+    }
+  ]
+}
