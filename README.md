@@ -10,10 +10,10 @@ Empirical derivation of EU AI Act (Regulation EU 2024/1689) compliance threshold
 
 Trains 7 domain-specific LoRA adapters ("cartridges") on publicly available Annex III high-risk datasets, then progressively fuses them via Task Arithmetic, measuring:
 
-- **δ (Manifold Drift)** — activation space distance as cartridges accumulate
-- **B(n) (Oversight Burden)** — fraction of low-confidence predictions requiring human review
-- **E_sys (System Efficacy)** — accuracy gain per unit oversight cost
-- **EU AI Act compliance zone** — Compliant / Caution / Non-Compliant per Art. 9, 14, 15
+- **δ (Manifold Drift)**: activation space distance as cartridges accumulate
+- **B(n) (Oversight Burden)**: fraction of low-confidence predictions requiring human review
+- **E_sys (System Efficacy)**: accuracy gain per unit oversight cost
+- **EU AI Act compliance zone**: Compliant / Caution / Non-Compliant per Art. 9, 14, 15
 
 Produces 5 publication-quality figures and 3 JSON result files.
 
@@ -24,7 +24,7 @@ Produces 5 publication-quality figures and 3 JSON result files.
 - Python 3.12
 - Internet connection (datasets download from HuggingFace on first run; cached thereafter)
 - ~6 GB disk space (model weights + dataset cache)
-- ~1–2 GB RAM
+- ~1 to 2 GB RAM
 
 No GPU required. The default model is `roberta-base` (125M parameters), which runs on CPU.
 
@@ -52,9 +52,9 @@ This trains all 7 cartridges and runs all 7 fusion conditions. Expected runtime:
 
 | Hardware | Estimated time |
 |---|---|
-| Intel Mac (CPU) | 15–30 min |
-| Apple Silicon (CPU) | 8–15 min |
-| NVIDIA GPU | 2–5 min |
+| Intel Mac (CPU) | 15 to 30 min |
+| Apple Silicon (CPU) | 8 to 15 min |
+| NVIDIA GPU | 2 to 5 min |
 
 ### Quick test (3 cartridges only)
 
@@ -106,7 +106,7 @@ results/
 
 The experiment is fully deterministic given the same seed and package versions.
 
-**Seed**: `42` (set in `src/config.py` — controls dataset sampling, model initialisation, training order)
+**Seed**: `42` (set in `src/config.py`, controls dataset sampling, model initialisation, training order)
 
 **Package versions** (from `requirements.txt`):
 
@@ -153,12 +153,12 @@ All datasets are downloaded automatically from HuggingFace on first run. They ar
 
 ## Modifying the experiment
 
-**Change the base model** — edit `src/config.py`:
+**Change the base model**: edit `src/config.py`:
 ```python
 base_model: str = "meta-llama/Llama-3.2-3B"  # requires GPU
 ```
 
-**Change compliance thresholds** — edit `ExperimentConfig` in `src/config.py`:
+**Change compliance thresholds**: edit `ExperimentConfig` in `src/config.py`:
 ```python
 zone1_delta_max: float = 0.15   # Art. 9 caution
 zone2_delta_max: float = 0.30   # Art. 9 non-compliant
@@ -166,7 +166,7 @@ zone1_burden_max: float = 0.20  # Art. 14 caution
 zone2_burden_max: float = 0.40  # Art. 14 non-compliant
 ```
 
-**Add a cartridge** — append an entry to `CARTRIDGE_REGISTRY` in `src/config.py`.
+**Add a cartridge**: append an entry to `CARTRIDGE_REGISTRY` in `src/config.py`.
 
 ---
 
