@@ -5,21 +5,21 @@ Trains 7 domain-specific LoRA cartridges, progressively fuses them via
 (a) Task Arithmetic and (b) TIES-Merging, then maps empirical drift/burden/
 accuracy metrics to EU AI Act compliance zones.
 
-Pilot/validation split: conditions n=1–4 are used to derive δ thresholds;
-conditions n=5–7 and all TIES-Merging conditions serve as independent
+Pilot/validation split: conditions n=1-4 are used to derive δ thresholds;
+conditions n=5-7 and all TIES-Merging conditions serve as independent
 validation of those thresholds.
 
 Usage:
     python experiment.py [--skip-training] [--device cpu]
 
 Outputs (results/):
-    conditions_ta.json    — Task Arithmetic per-condition metrics
-    conditions_ties.json  — TIES-Merging per-condition metrics
-    statistics_ta.json    — TA statistical tests
-    statistics_ties.json  — TIES statistical tests
-    compliance_ta.json    — TA compliance zones + empirical thresholds
-    compliance_ties.json  — TIES compliance zones (same thresholds applied)
-    pilot_thresholds.json — Thresholds derived from TA pilot (n=1–4 only)
+    conditions_ta.json - Task Arithmetic per-condition metrics
+    conditions_ties.json - TIES-Merging per-condition metrics
+    statistics_ta.json - TA statistical tests
+    statistics_ties.json - TIES statistical tests
+    compliance_ta.json - TA compliance zones + empirical thresholds
+    compliance_ties.json - TIES compliance zones (same thresholds applied)
+    pilot_thresholds.json - Thresholds derived from TA pilot (n=1-4 only)
     fig1_drift_curve.{pdf,png}
     fig2_accuracy_degradation.{pdf,png}
     fig3_oversight_esys.{pdf,png}
@@ -48,8 +48,12 @@ from src.cartridge import (
     fuse_cartridges,
     fuse_cartridges_ties,
     run_inference,
+    load_tokenizer,
 )
-from src.metrics import build_condition_metrics, run_statistical_tests, compute_performance
+from src.metrics import (
+    build_condition_metrics, run_statistical_tests, compute_performance,
+    recalibrated_threshold,
+)
 from src.eu_compliance import (
     classify_all_zones,
     find_empirical_thresholds,
@@ -82,10 +86,10 @@ def pick_device() -> torch.device:
     return torch.device("cpu")
 
 
-def save_json(obj, path: str):
+def save_json(record, path: str):
     os.makedirs(os.path.dirname(path) if os.path.dirname(path) else ".", exist_ok=True)
     with open(path, "w") as f:
-        json.dump(obj, f, indent=2, default=str)
+        json.dump(record, f, indent=2, default=str)
     log.info("Saved %s", path)
 
 
@@ -109,7 +113,7 @@ def run_fusion_conditions(
     conditions = []
 
     for n in range(1, n_cartridges + 1):
-        log.info("--- [%s] Condition %d: fusing cartridges 1-%d ---", fusion_method.upper(), n, n)
+        log.info("[%s] Condition %d: fusing cartridges 1-%d", fusion_method.upper(), n, n)
         models_to_fuse = trained_models[:n]
         cartridge_ids = [all_cartridge_data[i]["spec"]["id"] for i in range(n)]
 
@@ -159,6 +163,26 @@ def run_fusion_conditions(
     return conditions
 
 
+def apply_confidence_threshold(choice, baseline_logits, cfg: ExperimentConfig) -> None:
+    """Set cfg.confidence_threshold from --confidence-threshold and record how it was chosen."""
+    mean_top = float(recalibrated_threshold(baseline_logits)[1])
+    if choice == "recalibrate":
+        cfg.confidence_threshold = recalibrated_threshold(baseline_logits)[0]
+        rule = "baseline mean top confidence minus 0.03"
+    elif choice is not None:
+        cfg.confidence_threshold = float(choice)
+        rule = "fixed value from --confidence-threshold"
+    else:
+        rule = "fixed value from config (paper default)"
+    log.info("Confidence threshold %.4f (%s); baseline mean top confidence %.4f",
+             cfg.confidence_threshold, rule, mean_top)
+    save_json(
+        {"threshold": cfg.confidence_threshold, "rule": rule,
+         "baseline_mean_top_confidence": mean_top},
+        f"{cfg.results_dir}/confidence_threshold.json",
+    )
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--skip-training", action="store_true",
@@ -167,6 +191,10 @@ def main():
                         help="Force device: cpu | cuda | mps")
     parser.add_argument("--max-cartridges", type=int, default=7,
                         help="Run first N cartridges only (useful for quick tests)")
+    parser.add_argument("--confidence-threshold", default=None,
+                        help="A number, or 'recalibrate' for baseline mean top confidence "
+                             "minus 0.03 (the rule behind the paper's 0.60). "
+                             "Default: the config value, 0.60")
     args = parser.parse_args()
 
     cfg = ExperimentConfig()
@@ -176,11 +204,10 @@ def main():
 
     device = torch.device(args.device) if args.device else pick_device()
     log.info("Device: %s", device)
+    log.info("Base model: %s  LoRA targets: %s  pooling: %s  results: %s",
+             cfg.base_model, cfg.lora_target_modules, cfg.pooling, cfg.results_dir)
 
-    # ------------------------------------------------------------------
-    # 1. Load datasets
-    # ------------------------------------------------------------------
-    log.info("=== Loading datasets ===")
+    log.info("Loading datasets")
     all_cartridge_data = load_all_cartridges(cfg)
     if not all_cartridge_data:
         log.error("No datasets loaded.")
@@ -189,10 +216,8 @@ def main():
     n_cartridges = len(all_cartridge_data)
     log.info("Loaded %d cartridge datasets", n_cartridges)
 
-    # ------------------------------------------------------------------
-    # 2. Train or load cartridges
-    # ------------------------------------------------------------------
-    log.info("=== Training / loading cartridges ===")
+    # Train or load cartridges
+    log.info("Training / loading cartridges")
     trained_models = []
     for i, cdata in enumerate(all_cartridge_data):
         cartridge_id = cdata["spec"]["id"]
@@ -201,7 +226,7 @@ def main():
             log.info("Loading pre-trained cartridge %d", cartridge_id)
             model = load_cartridge(cartridge_id, cfg, device)
         else:
-            log.info("Training cartridge %d — %s", cartridge_id, cdata["spec"]["name"])
+            log.info("Training cartridge %d - %s", cartridge_id, cdata["spec"]["name"])
             model, _ = train_cartridge(
                 cartridge_id=cartridge_id,
                 train_dataset=cdata["train"],
@@ -212,17 +237,12 @@ def main():
                 save_cartridge(model, cartridge_id, cfg)
         trained_models.append(model)
 
-    # ------------------------------------------------------------------
-    # 3. Tokeniser and primary task data
-    # ------------------------------------------------------------------
-    from transformers import AutoTokenizer
-    tokenizer = AutoTokenizer.from_pretrained(cfg.base_model)
+    # Tokeniser and primary task data
+    tokenizer = load_tokenizer(cfg)
     primary_data = all_cartridge_data[0]
 
-    # ------------------------------------------------------------------
-    # 4. Baseline inference (Condition 1 — single cartridge)
-    # ------------------------------------------------------------------
-    log.info("=== Running baseline inference (Condition 1) ===")
+    # Condition 1 is one cartridge on its own. Every drift value is measured against it.
+    log.info("Running baseline inference (Condition 1)")
     baseline_logits, baseline_hidden, baseline_labels = run_inference(
         trained_models[0], primary_data["eval"], tokenizer, cfg, device
     )
@@ -230,27 +250,23 @@ def main():
     baseline_accuracy = baseline_perf["accuracy"]
     log.info("Baseline accuracy: %.4f  F1-macro: %.4f",
              baseline_accuracy, baseline_perf["f1_macro"])
+    apply_confidence_threshold(args.confidence_threshold, baseline_logits, cfg)
 
-    # ------------------------------------------------------------------
-    # 5. Task Arithmetic conditions (n=1..N)
-    # ------------------------------------------------------------------
-    log.info("=== Running Task Arithmetic fusion conditions ===")
+    # Task Arithmetic adds one cartridge at a time, so drift can be tracked as n grows.
+    log.info("Running Task Arithmetic fusion conditions")
     conditions_ta = run_fusion_conditions(
         trained_models, all_cartridge_data, primary_data,
         tokenizer, baseline_hidden, baseline_labels, baseline_accuracy,
         cfg, device, fusion_method="ta",
     )
 
-    # ------------------------------------------------------------------
-    # 6. Pilot/validation split on Task Arithmetic results
-    #    Pilot:      conditions n=1–4
-    #    Validation: conditions n=5–7
-    # ------------------------------------------------------------------
+    # Thresholds come from n=1-4 only. n=5-7 then test them, so the thresholds
+    # are never judged on the data they were derived from.
     PILOT_N = 4
     pilot_conditions = [c for c in conditions_ta if c["n_cartridges"] <= PILOT_N]
     validation_conditions = [c for c in conditions_ta if c["n_cartridges"] > PILOT_N]
 
-    log.info("=== Deriving pilot thresholds from TA conditions n=1–%d ===", PILOT_N)
+    log.info("Deriving pilot thresholds from TA conditions n=1 - %d", PILOT_N)
     pilot_thresholds = derive_pilot_thresholds(pilot_conditions)
     log.info("Pilot thresholds: δ Zone1≤%.3f  Zone2≤%.3f",
              pilot_thresholds["zone1_delta_max"],
@@ -265,20 +281,16 @@ def main():
             setattr(pilot_cfg, k, v)
     pilot_cfg.confidence_threshold = cfg.confidence_threshold
 
-    # ------------------------------------------------------------------
-    # 7. TIES-Merging conditions (n=1..N)
-    # ------------------------------------------------------------------
-    log.info("=== Running TIES-Merging fusion conditions ===")
+    # TIES-Merging is a second fusion method. If drift predicts problems here too,
+    # the result is not tied to Task Arithmetic.
+    log.info("Running TIES-Merging fusion conditions")
     conditions_ties = run_fusion_conditions(
         trained_models, all_cartridge_data, primary_data,
         tokenizer, baseline_hidden, baseline_labels, baseline_accuracy,
         cfg, device, fusion_method="ties",
     )
 
-    # ------------------------------------------------------------------
-    # 8. Statistical analysis
-    # ------------------------------------------------------------------
-    log.info("=== Statistical analysis ===")
+    log.info("Statistical analysis")
     stats_ta   = run_statistical_tests(conditions_ta)
     stats_ties = run_statistical_tests(conditions_ties)
     log.info("[TA]   Pearson r(δ,acc_drop)=%.4f  p=%.6f",
@@ -288,12 +300,9 @@ def main():
              stats_ties["pearson_delta_accdrop"]["r"],
              stats_ties["pearson_delta_accdrop"]["p"])
 
-    # ------------------------------------------------------------------
-    # 9. EU AI Act compliance classification
-    #    - TA classified with pilot-derived thresholds
-    #    - TIES classified with the same thresholds (independent validation)
-    # ------------------------------------------------------------------
-    log.info("=== EU AI Act compliance classification ===")
+    # TIES is classified with the thresholds derived from Task Arithmetic.
+    # That makes it an independent check, not a second fit.
+    log.info("EU AI Act compliance classification")
     zones_ta   = classify_all_zones(conditions_ta,   pilot_cfg)
     zones_ties = classify_all_zones(conditions_ties, pilot_cfg)
     thresholds_ta   = find_empirical_thresholds(conditions_ta,   pilot_cfg)
@@ -304,9 +313,6 @@ def main():
     log.info("TIES-Merging compliance table:")
     log.info("\n" + generate_compliance_table(zones_ties))
 
-    # ------------------------------------------------------------------
-    # 10. Save results
-    # ------------------------------------------------------------------
     save_json(conditions_ta,   f"{cfg.results_dir}/conditions_ta.json")
     save_json(conditions_ties, f"{cfg.results_dir}/conditions_ties.json")
     save_json(stats_ta,        f"{cfg.results_dir}/statistics_ta.json")
@@ -322,22 +328,16 @@ def main():
         f"{cfg.results_dir}/compliance_ties.json",
     )
 
-    # ------------------------------------------------------------------
-    # 11. Figures
-    # ------------------------------------------------------------------
-    log.info("=== Generating figures ===")
+    log.info("Generating figures")
     generate_all_figures(
         conditions_ta, zones_ta, stats_ta, cfg,
         conditions_ties=conditions_ties,
     )
 
-    # ------------------------------------------------------------------
-    # 12. Console summary
-    # ------------------------------------------------------------------
+    # Console summary
     print("\n" + "=" * 70)
     print("RESULTS SUMMARY")
-    print("=" * 70)
-    print(f"\nPilot thresholds (derived from TA n=1–{PILOT_N}):")
+    print(f"\nPilot thresholds (derived from TA n=1 - {PILOT_N}):")
     print(f"  δ Zone1 ≤ {pilot_thresholds['zone1_delta_max']:.3f}  "
           f"Zone2 ≤ {pilot_thresholds['zone2_delta_max']:.3f}")
 
@@ -372,7 +372,6 @@ def main():
 
     print(f"\n{'='*70}")
     print(f"All outputs in: {os.path.abspath(cfg.results_dir)}/")
-    print("=" * 70)
 
 
 if __name__ == "__main__":

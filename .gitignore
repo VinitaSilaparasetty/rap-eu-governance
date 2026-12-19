@@ -4,3 +4,5 @@ __pycache__/
 .DS_Store
 results/adapters/
 # Keep results figures and JSONs but not the large adapter weights
+results_*/adapters/
+results_gemma_test/

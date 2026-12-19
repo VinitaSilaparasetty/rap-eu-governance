@@ -2,15 +2,15 @@
 Maps empirical metrics to EU AI Act (Regulation EU 2024/1689) compliance zones.
 
 Three-zone framework:
-  Zone 1 — Compliant      : δ, accuracy_drop, and oversight_burden within thresholds
-  Zone 2 — Caution        : at least one metric in the intermediate range
-  Zone 3 — Non-Compliant  : at least one metric exceeds upper threshold
+  Zone 1 - Compliant      : δ, accuracy_drop, and oversight_burden within thresholds
+  Zone 2 - Caution        : at least one metric in the intermediate range
+  Zone 3 - Non-Compliant  : at least one metric exceeds upper threshold
 
 Article mapping:
-  Art. 9  — Risk management system       → δ threshold (detectable drift = unmanaged risk)
-  Art. 13 — Transparency                 → oversight_burden (humans cannot assess what they cannot see)
-  Art. 14 — Human oversight              → effective oversight fails when burden > threshold
-  Art. 15 — Accuracy and robustness      → accuracy_drop threshold
+  Art. 9 - Risk management system       -> δ threshold (detectable drift = unmanaged risk)
+  Art. 13 - Transparency                 -> oversight_burden (humans cannot assess what they cannot see)
+  Art. 14 - Human oversight              -> effective oversight fails when burden > threshold
+  Art. 15 - Accuracy and robustness      -> accuracy_drop threshold
 """
 
 from typing import Dict, List
@@ -31,7 +31,7 @@ EU_AI_ACT_ARTICLES = {
         "title": "Human oversight",
         "metric": "oversight_burden",
         "description": "Oversight burden quantifies the fraction of decisions requiring human review.",
-        "recital": "Recital 84 — operators must be able to 'immediately identify' when the system is not performing as intended.",
+        "recital": "Recital 84 - operators must be able to 'immediately identify' when the system is not performing as intended.",
     },
     "art_15": {
         "title": "Accuracy, robustness and cybersecurity",
@@ -49,10 +49,10 @@ def classify_zone(condition: Dict, cfg) -> Dict:
     acc_drop = condition["accuracy_drop"]
     burden = condition["oversight_burden"]
 
-    def zone_for(val, z1_max, z2_max):
-        if val <= z1_max:
+    def zone_for(score, z1_max, z2_max):
+        if score <= z1_max:
             return 1
-        elif val <= z2_max:
+        elif score <= z2_max:
             return 2
         return 3
 
@@ -84,17 +84,17 @@ def _remediation_guidance(overall, art9, art14, art15) -> List[str]:
     steps = []
     if art9 >= 2:
         steps.append(
-            "Art. 9 — Implement continuous drift monitoring with δ logged per inference batch; "
+            "Art. 9 - Implement continuous drift monitoring with δ logged per inference batch; "
             "trigger risk review when δ exceeds 0.15."
         )
     if art14 >= 2:
         steps.append(
-            "Art. 14 — Reduce active cartridge count or increase confidence threshold to restore "
+            "Art. 14 - Reduce active cartridge count or increase confidence threshold to restore "
             "effective human oversight capacity; consider automatic routing of uncertain predictions."
         )
     if art15 >= 2:
         steps.append(
-            "Art. 15 — Accuracy degradation exceeds acceptable bounds; re-evaluate cartridge "
+            "Art. 15 - Accuracy degradation exceeds acceptable bounds; re-evaluate cartridge "
             "combination or implement domain-gating to restrict cartridge scope."
         )
     if overall == 1:
@@ -109,7 +109,7 @@ def classify_all_zones(conditions: List[Dict], cfg) -> List[Dict]:
 def derive_pilot_thresholds(pilot_conditions: List[Dict]) -> Dict:
     """
     Derive compliance zone thresholds from a pilot subset of conditions
-    (n=1 through n=4) without seeing the validation conditions (n=5–7).
+    (n=1 through n=4) without seeing the validation conditions (n=5-7).
 
     Strategy:
       - δ: Zone 1 upper bound = midpoint between n=1 and n=2 values.
@@ -171,7 +171,7 @@ def find_empirical_thresholds(conditions: List[Dict], cfg=None) -> Dict:
                 return n
         return None
 
-    # Empirical breakpoints — use config-calibrated thresholds
+    # Empirical breakpoints - use config-calibrated thresholds
     delta_at_15pct = first_above(delta_vals, z1_delta)
     delta_at_30pct = first_above(delta_vals, z2_delta)
     burden_at_20pct = first_above(burden_vals, z1_burden)
@@ -179,7 +179,7 @@ def find_empirical_thresholds(conditions: List[Dict], cfg=None) -> Dict:
     acc_drop_at_5pct = first_above(acc_drop_vals, z1_drop)
     acc_drop_at_15pct = first_above(acc_drop_vals, z2_drop)
 
-    # E_sys peak
+    # The n with the highest E_sys gives the best accuracy for the oversight it costs.
     esys_vals = [(c["n_cartridges"], c["e_sys"]) for c in conditions]
     if esys_vals:
         peak_n, peak_esys = max(esys_vals, key=lambda x: x[1])

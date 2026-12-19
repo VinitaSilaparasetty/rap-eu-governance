@@ -53,7 +53,7 @@ def plot_drift_curve(conditions: List[Dict], zones: List[Dict], cfg: ExperimentC
 
     ax.set_xlabel("Number of Fused Cartridges (n)")
     ax.set_ylabel("Manifold Drift (δ)")
-    ax.set_title("Figure 1 — Activation Space Drift vs Cartridge Count\n"
+    ax.set_title("Figure 1 - Activation Space Drift vs Cartridge Count\n"
                  "with EU AI Act Article 9 Risk Management Thresholds")
     ax.legend(fontsize=9, loc="upper left")
     ax.set_xticks(ns)
@@ -102,7 +102,7 @@ def plot_accuracy_degradation(conditions: List[Dict], zones: List[Dict], cfg: Ex
     patches = [mpatches.Patch(color=ZONE_COLORS[i], alpha=0.5, label=ZONE_LABELS[i]) for i in [1, 2, 3]]
     fig.legend(handles=patches, loc="lower center", ncol=3, fontsize=9,
                bbox_to_anchor=(0.5, -0.04))
-    fig.suptitle("Figure 2 — Accuracy Degradation (EU AI Act Article 15)", fontsize=12, y=1.02)
+    fig.suptitle("Figure 2 - Accuracy Degradation (EU AI Act Article 15)", fontsize=12, y=1.02)
     fig.tight_layout()
     _save(fig, "fig2_accuracy_degradation", cfg.results_dir)
 
@@ -136,7 +136,7 @@ def plot_oversight_and_esys(conditions: List[Dict], zones: List[Dict], cfg: Expe
     ax2.set_ylabel("System Efficacy E_sys", color="blue")
     ax2.tick_params(axis="y", labelcolor="blue")
 
-    # Peak E_sys annotation — place text below-right of peak to avoid title collision
+    # Peak E_sys annotation - place text below-right of peak to avoid title collision
     if esys:
         peak_idx = int(np.argmax(esys))
         ax2.annotate(
@@ -152,7 +152,7 @@ def plot_oversight_and_esys(conditions: List[Dict], zones: List[Dict], cfg: Expe
     labels = [l.get_label() for l in lines]
     ax1.legend(lines, labels, loc="center", bbox_to_anchor=(0.72, 0.27), fontsize=9)
 
-    ax1.set_title("Figure 3 — Human Oversight Burden and System Efficacy\n"
+    ax1.set_title("Figure 3 - Human Oversight Burden and System Efficacy\n"
                   "EU AI Act Article 14 Compliance Boundary")
     fig.tight_layout()
     _save(fig, "fig3_oversight_esys", cfg.results_dir)
@@ -187,7 +187,7 @@ def plot_compliance_heatmap(conditions: List[Dict], zones: List[Dict], cfg: Expe
         s=120, zorder=5, edgecolors="black", linewidths=0.8,
         vmin=1, vmax=3)
 
-    # Staggered offsets so labels don't collide — n=2–7 all sit at B=1.0
+    # Staggered offsets so labels don't collide - n=2-7 all sit at B=1.0
     # with very similar δ, so alternate left/right and step down in y.
     label_offsets = [
         (6,   4),   # n=1: isolated, right/above
@@ -211,7 +211,7 @@ def plot_compliance_heatmap(conditions: List[Dict], zones: List[Dict], cfg: Expe
 
     ax.set_xlabel("Manifold Drift δ  (Art. 9 metric)")
     ax.set_ylabel("Oversight Burden B(n)  (Art. 14 metric)")
-    ax.set_title("Figure 4 — EU AI Act Compliance Zone Map\n"
+    ax.set_title("Figure 4 - EU AI Act Compliance Zone Map\n"
                  "Art. 9 × Art. 14 Cross-Metric Classification")
 
     patches = [mpatches.Patch(color=ZONE_COLORS[i], alpha=0.7, label=ZONE_LABELS[i]) for i in [1, 2, 3]]
@@ -247,7 +247,7 @@ def plot_correlation(conditions: List[Dict], stats_results: Dict, cfg: Experimen
 
     ax.set_xlabel("Manifold Drift δ")
     ax.set_ylabel("Accuracy Drop")
-    ax.set_title("Figure 5 — Activation Drift vs Accuracy Drop\n"
+    ax.set_title("Figure 5 - Activation Drift vs Accuracy Drop\n"
                  "(RQ2: δ as Art. 9 risk predictor)")
     ax.legend(fontsize=8, loc="upper left")
     fig.tight_layout()
@@ -260,11 +260,11 @@ def plot_fusion_method_comparison(
     cfg: ExperimentConfig,
 ):
     """
-    Figure 6 — B(n) and δ under Task Arithmetic vs TIES-Merging.
+    Figure 6 - B(n) and δ under Task Arithmetic vs TIES-Merging.
 
     This is the paper's core comparative figure: it shows that δ increases
     consistently under both methods (δ is fusion-method-agnostic), while
-    B(n) depends heavily on the fusion method — demonstrating that the Art. 14
+    B(n) depends heavily on the fusion method - demonstrating that the Art. 14
     burden cliff observed under Task Arithmetic is a method-specific artifact,
     not an inherent property of modular architectures.
     """
@@ -324,7 +324,7 @@ def plot_fusion_method_comparison(
     ax.set_ylim(0, 1.05)
 
     fig.suptitle(
-        "Figure 6 — Task Arithmetic vs TIES-Merging: δ Detects Non-Compliance at n=2\n"
+        "Figure 6 - Task Arithmetic vs TIES-Merging: δ Detects Non-Compliance at n=2\n"
         "While TIES-Merging Preserves Accuracy Beyond TA's Collapse Point",
         fontsize=12,
     )

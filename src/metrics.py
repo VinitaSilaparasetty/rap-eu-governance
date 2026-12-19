@@ -1,9 +1,9 @@
 """
 Governance metrics:
-  δ  — Manifold Drift (Frobenius norm distance in activation space)
-  B  — Oversight Burden (fraction of uncertain predictions)
-  H  — Mean prediction entropy
-  E_sys — System Efficacy (accuracy gain per unit oversight burden)
+  δ - Manifold Drift (Frobenius norm distance in activation space)
+  B - Oversight Burden (fraction of uncertain predictions)
+  H - Mean prediction entropy
+  E_sys - System Efficacy (accuracy gain per unit oversight burden)
 """
 
 import numpy as np
@@ -14,9 +14,7 @@ from sklearn.metrics import accuracy_score, f1_score
 from typing import Dict, List, Tuple
 
 
-# ---------------------------------------------------------------------------
 # Core metrics
-# ---------------------------------------------------------------------------
 
 def compute_drift(baseline_hidden: np.ndarray, fused_hidden: np.ndarray) -> float:
     """
@@ -44,7 +42,7 @@ def compute_oversight_burden(
 ) -> Dict[str, float]:
     """
     Oversight burden as the fraction of predictions where max confidence
-    falls below `confidence_threshold` — those require human review.
+    falls below `confidence_threshold` - those require human review.
 
     Also returns mean Shannon entropy of the output distribution.
     """
@@ -64,6 +62,17 @@ def compute_oversight_burden(
     }
 
 
+# The paper set the RoBERTa threshold this far below the baseline's mean top confidence
+# (mean 0.63, threshold 0.60). Recalibrating applies the same rule to another model.
+RECALIBRATION_MARGIN = 0.03
+
+
+def recalibrated_threshold(baseline_logits: np.ndarray) -> Tuple[float, float]:
+    """Return (threshold, mean top confidence): the paper's rule applied to these logits."""
+    mean_top = float(softmax(baseline_logits, axis=1).max(axis=1).mean())
+    return mean_top - RECALIBRATION_MARGIN, mean_top
+
+
 def compute_esys(
     accuracy: float,
     oversight_burden: float,
@@ -77,9 +86,7 @@ def compute_esys(
     return float(gain / (1.0 + oversight_burden))
 
 
-# ---------------------------------------------------------------------------
 # Per-condition result bundle
-# ---------------------------------------------------------------------------
 
 def build_condition_metrics(
     condition_id: int,
@@ -112,13 +119,11 @@ def build_condition_metrics(
     }
 
 
-# ---------------------------------------------------------------------------
 # Statistical analysis
-# ---------------------------------------------------------------------------
 
 def run_statistical_tests(conditions: List[Dict]) -> Dict:
     """
-    Pearson correlation (δ → accuracy_drop),
+    Pearson correlation (δ -> accuracy_drop),
     OLS regression,
     Bonferroni-corrected pairwise t-tests on accuracy groups.
     """
@@ -163,7 +168,7 @@ def run_statistical_tests(conditions: List[Dict]) -> Dict:
                 "significant": p_corrected < 0.05,
             })
 
-    # Spearman rank correlation (δ vs E_sys — non-parametric)
+    # Spearman rank correlation (δ vs E_sys - non-parametric)
     rho_delta_esys, p_rho = (
         stats.spearmanr(deltas, esys_vals) if len(deltas) > 2 else (np.nan, np.nan)
     )

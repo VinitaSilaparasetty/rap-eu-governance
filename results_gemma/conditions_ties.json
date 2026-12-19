@@ -1,0 +1,135 @@
+[
+  {
+    "condition": 1,
+    "n_cartridges": 1,
+    "cartridge_ids": [
+      1
+    ],
+    "delta": 0.0,
+    "accuracy": 0.6837,
+    "f1_macro": 0.6083,
+    "accuracy_drop": 0.0,
+    "oversight_burden": 0.3776,
+    "mean_entropy": 0.3962,
+    "mean_confidence": 0.819,
+    "e_sys": 0.1333,
+    "fusion_method": "ties"
+  },
+  {
+    "condition": 2,
+    "n_cartridges": 2,
+    "cartridge_ids": [
+      1,
+      2
+    ],
+    "delta": 0.1136,
+    "accuracy": 0.5918,
+    "f1_macro": 0.5556,
+    "accuracy_drop": 0.0918,
+    "oversight_burden": 0.449,
+    "mean_entropy": 0.4356,
+    "mean_confidence": 0.7937,
+    "e_sys": 0.0634,
+    "fusion_method": "ties"
+  },
+  {
+    "condition": 3,
+    "n_cartridges": 3,
+    "cartridge_ids": [
+      1,
+      2,
+      3
+    ],
+    "delta": 0.1334,
+    "accuracy": 0.5816,
+    "f1_macro": 0.5572,
+    "accuracy_drop": 0.102,
+    "oversight_burden": 0.4694,
+    "mean_entropy": 0.4383,
+    "mean_confidence": 0.79,
+    "e_sys": 0.0556,
+    "fusion_method": "ties"
+  },
+  {
+    "condition": 4,
+    "n_cartridges": 4,
+    "cartridge_ids": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "delta": 0.1377,
+    "accuracy": 0.551,
+    "f1_macro": 0.5224,
+    "accuracy_drop": 0.1327,
+    "oversight_burden": 0.4694,
+    "mean_entropy": 0.4423,
+    "mean_confidence": 0.784,
+    "e_sys": 0.0347,
+    "fusion_method": "ties"
+  },
+  {
+    "condition": 5,
+    "n_cartridges": 5,
+    "cartridge_ids": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "delta": 0.1392,
+    "accuracy": 0.5714,
+    "f1_macro": 0.5487,
+    "accuracy_drop": 0.1122,
+    "oversight_burden": 0.4694,
+    "mean_entropy": 0.4427,
+    "mean_confidence": 0.7822,
+    "e_sys": 0.0486,
+    "fusion_method": "ties"
+  },
+  {
+    "condition": 6,
+    "n_cartridges": 6,
+    "cartridge_ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "delta": 0.1428,
+    "accuracy": 0.5204,
+    "f1_macro": 0.481,
+    "accuracy_drop": 0.1633,
+    "oversight_burden": 0.4796,
+    "mean_entropy": 0.4468,
+    "mean_confidence": 0.777,
+    "e_sys": 0.0138,
+    "fusion_method": "ties"
+  },
+  {
+    "condition": 7,
+    "n_cartridges": 7,
+    "cartridge_ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "delta": 0.1409,
+    "accuracy": 0.5204,
+    "f1_macro": 0.481,
+    "accuracy_drop": 0.1633,
+    "oversight_burden": 0.4898,
+    "mean_entropy": 0.4483,
+    "mean_confidence": 0.777,
+    "e_sys": 0.0137,
+    "fusion_method": "ties"
+  }
+]

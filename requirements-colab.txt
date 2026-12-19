@@ -1,0 +1,15 @@
+# For the Gemma replication on Google Colab (free T4 GPU).
+# Colab's own PyTorch is used; it is not pinned here.
+# The original requirements.txt stays pinned for the Intel macOS run.
+transformers>=4.56,<5    # Gemma 3 from 4.50; the dtype= argument from 4.56
+peft>=0.13,<1
+# datasets 4 dropped loading scripts; takala/financial_phrasebank still uses one
+datasets>=2.19,<4
+accelerate>=0.34
+scipy>=1.11
+scikit-learn>=1.3
+pandas>=2.2
+matplotlib>=3.8
+seaborn>=0.13
+tqdm>=4.66
+evaluate>=0.4.1

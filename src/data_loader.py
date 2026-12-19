@@ -10,7 +10,7 @@ from .config import ExperimentConfig, CARTRIDGE_REGISTRY
 log = logging.getLogger(__name__)
 
 # EUROVOC concept ID used as positive class for EURLEX binary task.
-# Concept 28 = "economics" — one of the more balanced classes.
+# Concept 28 = "economics" - one of the more balanced classes.
 EURLEX_POSITIVE_LABEL = 28
 
 
@@ -154,13 +154,13 @@ def load_cartridge_data(
 
     if not train_texts:
         raise RuntimeError(
-            f"No training examples for {spec['name']} — check label mapping. "
+            f"No training examples for {spec['name']} - check label mapping. "
             f"positive_label={spec['positive_label']!r}"
         )
 
     pos_rate = sum(train_labels) / max(len(train_labels), 1)
     log.info(
-        "%s — train: %d, eval: %d, pos_rate=%.2f",
+        "%s - train: %d, eval: %d, pos_rate=%.2f",
         spec["name"], len(train_texts), len(eval_texts), pos_rate,
     )
 
@@ -173,15 +173,15 @@ def make_hf_dataset(texts: List[str], labels: List[int]) -> Dataset:
 
 def load_all_cartridges(cfg: ExperimentConfig) -> List[Dict[str, Any]]:
     """Return list of dicts with train/eval data for each cartridge."""
-    result = []
+    cartridges = []
     for spec in CARTRIDGE_REGISTRY:
         try:
             tr_t, tr_l, ev_t, ev_l = load_cartridge_data(spec, cfg)
-            result.append({
+            cartridges.append({
                 "spec": spec,
                 "train": make_hf_dataset(tr_t, tr_l),
                 "eval": make_hf_dataset(ev_t, ev_l),
             })
         except Exception as e:
             log.error("Skipping cartridge %s: %s", spec["name"], e)
-    return result
+    return cartridges
