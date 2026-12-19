@@ -19,6 +19,18 @@ Produces 5 publication-quality figures and 3 JSON result files.
 
 ---
 
+## Gemma replication
+
+The same experiment, rerun on Google's Gemma 3 270M instead of `roberta-base`. The threshold decisions were committed before the run in [GEMMA_PREREGISTRATION.md](GEMMA_PREREGISTRATION.md).
+
+- **Did not replicate:** drift no longer warns before accuracy. Gemma's accuracy fell 12 points at n=2 under Task Arithmetic, the same step at which drift crossed its Art. 9 boundary.
+- **Replicated and got stronger:** drift tracks accuracy loss closely (Pearson r = 0.99 for Task Arithmetic, 0.92 for TIES-Merging; both significant).
+- **Threshold dependence:** the Art. 14 verdict depends on the confidence threshold. With the recalibrated threshold (0.789) oversight burden is in the Caution zone from n=1; with 0.60 it stays Compliant at every step.
+
+Results are in `results_gemma/` (recalibrated threshold, primary) and `results_gemma_060/` (0.60, secondary). To rerun it on a free GPU, open [gemma_replication_colab.ipynb in Colab](https://colab.research.google.com/github/VinitaSilaparasetty/rap-eu-governance/blob/main/gemma_replication_colab.ipynb).
+
+---
+
 ## Requirements
 
 - Python 3.12
@@ -177,6 +189,10 @@ rap-eu-governance/
 ├── experiment.py          # main orchestration script
 ├── requirements.txt       # pinned dependencies
 ├── PAPER.md               # full research paper
+├── GEMMA_PREREGISTRATION.md   # Gemma decisions, committed before the run
+├── gemma_replication_colab.ipynb  # runs the Gemma replication on Colab
+├── results_gemma/         # Gemma results, recalibrated threshold
+├── results_gemma_060/     # Gemma results, threshold 0.60
 ├── tests/                 # metrics, compliance zones, model detection
 └── src/
     ├── config.py          # ExperimentConfig + CARTRIDGE_REGISTRY
