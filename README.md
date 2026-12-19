@@ -2,7 +2,7 @@
 
 Empirical derivation of EU AI Act (Regulation EU 2024/1689) compliance thresholds for Retrieval-Augmented Parameterisation (RAP) systems. Accompanies the paper:
 
-> Silaparasetty, V. (2026). *[Activation Drift as a Leading Compliance Indicator for Modular AI Under the EU AI Act](PAPER.md).* Preprint.
+> Silaparasetty, V. (2026). *[Activation Drift as a Label-Free Compliance Signal for Modular AI Under the EU AI Act](PAPER.md).* Preprint, version 2.
 
 ---
 
@@ -220,11 +220,11 @@ The tests cover the governance metrics, the compliance zones and model detection
 
 ```bibtex
 @misc{silaparasetty2026activation,
-  title   = {Activation Drift as a Leading Compliance Indicator for Modular
+  title   = {Activation Drift as a Label-Free Compliance Signal for Modular
              AI Under the EU AI Act},
   author  = {Silaparasetty, Vinita},
   year    = {2026},
-  note    = {Preprint},
+  note    = {Preprint, version 2},
   url     = {https://github.com/VinitaSilaparasetty/rap-eu-governance}
 }
 ```
