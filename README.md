@@ -177,6 +177,7 @@ rap-eu-governance/
 ├── experiment.py          # main orchestration script
 ├── requirements.txt       # pinned dependencies
 ├── PAPER.md               # full research paper
+├── tests/                 # metrics, compliance zones, model detection
 └── src/
     ├── config.py          # ExperimentConfig + CARTRIDGE_REGISTRY
     ├── data_loader.py     # dataset loading and binarisation
@@ -185,6 +186,17 @@ rap-eu-governance/
     ├── eu_compliance.py   # EU AI Act compliance zone classification
     └── visualize.py       # 5 publication figures
 ```
+
+---
+
+## Tests
+
+```bash
+pip install -r requirements-test.txt
+python -m pytest
+```
+
+The tests cover the governance metrics, the compliance zones and model detection, with values worked out by hand. They need no model or dataset download, and GitHub Actions runs them on every push.
 
 ---
 
